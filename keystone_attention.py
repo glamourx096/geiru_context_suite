@@ -37,6 +37,14 @@ WHO = "Geiru Keystone Attention"
 _WORKS = {"sage": None, "own": None, "torch": None, "mask": None}
 
 
+
+def _skips_attention(fn):
+    """True for a whole-block replacement that does its own attention and never calls the block's attention forward
+    (MAINodes' H3 Streamed Blocks), so an attention patch on that block would be skipped."""
+    f = getattr(fn, "__func__", fn)
+    mod = str(getattr(f, "__module__", "") or "") + " " + str(getattr(getattr(f, "__code__", None), "co_filename", "") or "")
+    return "vram_lab" in mod
+
 def _torch_lse(q, k, v, scale):
     """PyTorch's memory-efficient attention kernel, which also returns each row's log-sum-exp. q, k, v: [B, H, T, D]."""
     o, lse = torch.ops.aten._scaled_dot_product_efficient_attention(q, k, v, None, True, 0.0, False, scale=scale)[:2]
@@ -221,8 +229,25 @@ class GeiruKeystoneAttention:
                 if fn is None or getattr(fn, "_geiru_keeps_dense", False):
                     continue
 
-                def run(args, extra, _fn=fn):
+                def run(args, extra, _fn=fn, _i=i):
                     original = extra["original_block"]
+                    if _skips_attention(_fn):
+                        # a whole-block replacement that does its own attention (MAINodes' H3 Streamed
+                        # Blocks): on calls where the balance applies, this block runs H3's normal block so
+                        # this node's attention is used; every other call stays on the replacement
+                        st = (args.get("transformer_options") or {}).get(KEY)
+                        if st and st.get("on", True) and st.get("key") is not None:
+                            if not stats.get("stream_note"):
+                                stats["stream_note"] = True
+                                logging.info("[%s] H3 Streamed Blocks is on: on keystone calls this node's blocks "
+                                             "(%s) run H3's normal block so the balance applies (more memory on "
+                                             "those blocks); every other block stays streamed", WHO, _ranges(chosen))
+                            # run the block itself (not ComfyUI's original_block, which also passes attention=,
+                            # a keyword some block patches, e.g. Kijai's Low VRAM block, don't take)
+                            blk = m.get_model_object("diffusion_model").blocks[_i]
+                            return {"img": blk(args["img"], args["t_emb"], args["mod_segments"], args["rope_freqs"],
+                                               transformer_options=args["transformer_options"])}
+                        return _fn(args, extra)
 
                     def plain(a):
                         st = (a.get("transformer_options") or {}).get(KEY)
