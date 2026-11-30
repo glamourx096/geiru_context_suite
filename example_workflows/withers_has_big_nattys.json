@@ -1771,7 +1771,7 @@
   },
   {
    "id": 5002,
-   "type": "MiniMaxH3MotionContextSaveLatent",
+   "type": "GeiruSaveLatent",
    "pos": [
     5572.08862052406,
     195.9974437773573
@@ -1819,9 +1819,7 @@
    ],
    "title": "Save this shot's latent (all shots kept)",
    "properties": {
-    "cnr_id": "comfyui-h3-motion-context",
-    "ver": "5335715abe54c1a9bfbe3494da29aae3e8635ce3",
-    "Node name for S&R": "MiniMaxH3MotionContextSaveLatent",
+    "Node name for S&R": "GeiruSaveLatent",
     "ue_properties": {
      "widget_ue_connectable": {
       "clip_index": true
@@ -1838,12 +1836,12 @@
     "filename_prefix": "h3_context/staticvlog/clip",
     "clip_index": 1
    },
-   "color": "#1f1f48",
-   "bgcolor": "rgba(24,24,27,.9)"
+   "color": "#c2407a",
+   "bgcolor": "#000000"
   },
   {
    "id": 5003,
-   "type": "MiniMaxH3MotionContextLoadLatent",
+   "type": "GeiruLoadLatent",
    "pos": [
     3871.2693527451625,
     244.49404000000018
@@ -1883,13 +1881,21 @@
      "links": [
       40207
      ]
+    },
+    {
+     "name": "clip_index",
+     "type": "INT",
+     "links": null
+    },
+    {
+     "name": "shot",
+     "type": "INT",
+     "links": null
     }
    ],
    "title": "Load context latent (shot - 1)",
    "properties": {
-    "cnr_id": "comfyui-h3-motion-context",
-    "ver": "5335715abe54c1a9bfbe3494da29aae3e8635ce3",
-    "Node name for S&R": "MiniMaxH3MotionContextLoadLatent",
+    "Node name for S&R": "GeiruLoadLatent",
     "ue_properties": {
      "widget_ue_connectable": {
       "clip_index": true
@@ -1900,14 +1906,18 @@
    },
    "widgets_values": [
     "h3_context/staticvlog",
-    0
+    0,
+    false,
+    "output"
    ],
    "widgets_values_named": {
     "latent_path": "h3_context/staticvlog",
-    "clip_index": 0
+    "clip_index": 0,
+    "stock_format": false,
+    "folder": "output"
    },
-   "color": "#1f1f48",
-   "bgcolor": "rgba(24,24,27,.9)"
+   "color": "#c2407a",
+   "bgcolor": "#000000"
   },
   {
    "id": 5005,
@@ -3426,7 +3436,7 @@
   },
   {
    "id": 5431,
-   "type": "MiniMaxH3MotionContextLoadLatent",
+   "type": "GeiruLoadLatent",
    "pos": [
     3928.2405800000015,
     2064.237719499999
@@ -3466,13 +3476,21 @@
      "links": [
       40198
      ]
+    },
+    {
+     "name": "clip_index",
+     "type": "INT",
+     "links": null
+    },
+    {
+     "name": "shot",
+     "type": "INT",
+     "links": null
     }
    ],
    "title": "Load NEXT shot latent (shot + 1)",
    "properties": {
-    "cnr_id": "comfyui-h3-motion-context",
-    "ver": "5335715abe54c1a9bfbe3494da29aae3e8635ce3",
-    "Node name for S&R": "MiniMaxH3MotionContextLoadLatent",
+    "Node name for S&R": "GeiruLoadLatent",
     "ue_properties": {
      "widget_ue_connectable": {
       "clip_index": true
@@ -3483,14 +3501,18 @@
    },
    "widgets_values": [
     "h3_context/staticvlog",
-    0
+    0,
+    false,
+    "output"
    ],
    "widgets_values_named": {
     "latent_path": "h3_context/staticvlog",
-    "clip_index": 0
+    "clip_index": 0,
+    "stock_format": false,
+    "folder": "output"
    },
-   "color": "#1f1f48",
-   "bgcolor": "rgba(24,24,27,.9)"
+   "color": "#c2407a",
+   "bgcolor": "#000000"
   },
   {
    "id": 5435,

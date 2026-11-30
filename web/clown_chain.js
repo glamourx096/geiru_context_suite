@@ -2,12 +2,13 @@
 // Original: https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context  (Copyright (C) 2026 NikoDemon80, GPL-3.0)
 // Changes: node type H3ClownChain, routes /clown_chain/..., renamed CSS classes, widget and extension names,
 // so it runs alongside Motion Context or Motion Context MultiRef without clashing. It drives the same
-// H3 Motion Context Load / Save Latent nodes (both packs use those names).
+// H3 Motion Context Load / Save Latent nodes (both packs use those names), and Geiru Save / Load Latent.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-const LOAD = "MiniMaxH3MotionContextLoadLatent";
-const SAVE = "MiniMaxH3MotionContextSaveLatent";
+// Geiru Save / Load Latent, or the Motion Context ones: either works
+const LOADS = ["MiniMaxH3MotionContextLoadLatent", "GeiruLoadLatent"];
+const SAVES = ["MiniMaxH3MotionContextSaveLatent", "GeiruSaveLatent"];
 const CHAIN = "H3ClownChain";
 const MAX = 9999;
 
@@ -69,14 +70,14 @@ function inGroup(group, node) {
 function findPair(ctrl) {
   const graph = ctrl.graph || app.graph;
   const nodes = graphNodes(graph);
-  const loads = nodes.filter((n) => n.comfyClass === LOAD);
-  const saves = nodes.filter((n) => n.comfyClass === SAVE);
+  const loads = nodes.filter((n) => LOADS.includes(n.comfyClass));
+  const saves = nodes.filter((n) => SAVES.includes(n.comfyClass));
   for (const g of groupList(graph)) {
     if (!inGroup(g, ctrl)) continue;
     const members = groupMembers(g);
     const pool = members.length ? members : nodes.filter((n) => inGroup(g, n));
-    const load = pool.find((n) => n.comfyClass === LOAD);
-    const save = pool.find((n) => n.comfyClass === SAVE);
+    const load = pool.find((n) => LOADS.includes(n.comfyClass));
+    const save = pool.find((n) => SAVES.includes(n.comfyClass));
     if (load && save) return { load, save };
   }
   if (loads.length === 1 && saves.length === 1) return { load: loads[0], save: saves[0] };

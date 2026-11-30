@@ -1731,7 +1731,7 @@
     "HOW TO USE\n\nSpace roller coaster: rocket launch ejects her onto the track, loop-de-loop, turns, ghost space stingrays she reaches out to, down to Mars, she hits the HYPERDRIVE button, ride over the Sun, then around a black hole. 1433 frames = 60 s, 8 windows of 226 frames. Press Run.\n\n8 PROMPT nodes (bottom), one per window, joined in order by the Conditioning Combine chain into the guider. split_conds_to_windows is ON, so window 1 gets prompt 1, window 2 prompt 2, and so on. Edit a window's prompt on its PROMPT node.\n\nClowntext Hybrid Windows: keystone ON, capstone ON (capstone_step 4), finished_handoff ON, freenoise OFF (more variety).\n\nLength and size are on PROMPT 1 (its LATENT is the one used). If you change the length, the window count changes and the prompts won't line up 1:1 any more.\n\nThe H3 Prompt IDE is unplugged.\n\nLoad your own subject picture in Picture 1 (only her gloved hands are seen). Picture 2 is not used."
    ],
    "widgets_values_named": {
-    "text": "HOW TO USE (H3 Motion Context 0.6.2)\n\nUse the buttons on the CLOWN CHAIN node, not ComfyUI's Run:\n• Run / Re-roll: make the current clip again (change the seed for a new take)\n• Approve: keep this clip and make the next one\n• Chain: keep approving automatically (segments = how many clips, 0 = until Stop)\n• Reset: back to the start (Load 0 / Save 1)\n• Clear latents: delete the saved clips in the folder\n\nFirst clip: Load 0 / Save 1 (nothing is loaded, it starts fresh).\nThen Load 1 / Save 2, and so on. The buttons step these for you.\n\nLoad, Save and Clown Chain must stay inside the blue group or the buttons do nothing.\n\nEach clip is saved to output/h3_ref2va/ already trimmed, so you can drop them on a timeline back to back.\n\nLength must be 17k+5 frames (192 = 8 s, 243 = 10 s, 362 = 15 s).\nSet resolution and length on the PROMPT node (480x864 = 9:16 at 0.5 MP).\n\nRefer to pictures in the prompt as <Picture 1>, <Picture 2>... in the order they plug into ref_image_0, ref_image_1..."
+    "text": "HOW TO USE\n\nSpace roller coaster: rocket launch ejects her onto the track, loop-de-loop, turns, ghost space stingrays she reaches out to, down to Mars, she hits the HYPERDRIVE button, ride over the Sun, then around a black hole. 1433 frames = 60 s, 8 windows of 226 frames. Press Run.\n\n8 PROMPT nodes (bottom), one per window, joined in order by the Conditioning Combine chain into the guider. split_conds_to_windows is ON, so window 1 gets prompt 1, window 2 prompt 2, and so on. Edit a window's prompt on its PROMPT node.\n\nClowntext Hybrid Windows: keystone ON, capstone ON (capstone_step 4), finished_handoff ON, freenoise OFF (more variety).\n\nLength and size are on PROMPT 1 (its LATENT is the one used). If you change the length, the window count changes and the prompts won't line up 1:1 any more.\n\nThe H3 Prompt IDE is unplugged.\n\nLoad your own subject picture in Picture 1 (only her gloved hands are seen). Picture 2 is not used."
    },
    "color": "#432",
    "bgcolor": "#653"
@@ -1909,10 +1909,10 @@
     }
    },
    "widgets_values": [
-    "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClowntext Hybrid Windows (Clown Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\nNeeds ComfyUI updated to a version with MiniMax H3 context windows (PR #17425).\n\nSave / Load Latent (the SAVE LATENT (hybrid windows) node) - install ONE of these, not both (they use the same node names):\n  H3 Motion Context: https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context\n  H3 Motion Context MultiRef: https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef\nComfyUI's own Save Latent can't save H3's video + audio latent, so this one is used.\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
+    "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClowntext Hybrid Windows (Clown Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\nGeiru Save / Load Latent are in the suite too (copies of NikoDemon80's H3 Motion Context Save / Load Latent).\nNeeds ComfyUI updated to a version with MiniMax H3 context windows (PR #17425).\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
    ],
    "widgets_values_named": {
-    "text": "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClown nodes + Clown Chain (Clown Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\n\nLoad / Save Latent - install ONE of these, not both (they use the same node names):\n  H3 Motion Context: https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context\n  H3 Motion Context MultiRef: https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nComfyUI-Custom-Scripts (Show Text):\nhttps://github.com/pythongosssss/ComfyUI-Custom-Scripts\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
+    "text": "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClowntext Hybrid Windows (Clown Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\nGeiru Save / Load Latent are in the suite too (copies of NikoDemon80's H3 Motion Context Save / Load Latent).\nNeeds ComfyUI updated to a version with MiniMax H3 context windows (PR #17425).\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
    },
    "color": "#432",
    "bgcolor": "#653"
@@ -4306,7 +4306,7 @@
   },
   {
    "id": 3063,
-   "type": "MiniMaxH3MotionContextSaveLatent",
+   "type": "GeiruSaveLatent",
    "pos": [
     4060,
     290
@@ -4354,14 +4354,14 @@
     }
    ],
    "properties": {
-    "cnr_id": "comfyui-h3-motion-context",
-    "Node name for S&R": "MiniMaxH3MotionContextSaveLatent",
-    "aux_id": "NikoDemon80/ComfyUI-H3-Motion-Context"
+    "Node name for S&R": "GeiruSaveLatent"
    },
    "widgets_values": [
     "latents/geiru_hybrid/clown_coaster",
     0
-   ]
+   ],
+   "color": "#c2407a",
+   "bgcolor": "#000000"
   }
  ],
  "links": [

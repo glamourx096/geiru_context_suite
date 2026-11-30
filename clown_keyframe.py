@@ -126,17 +126,16 @@ def _protection_off(latent):
 
 
 def _load_source(folder, clip, who):
-    """Load clip `clip` from a chain's latent folder with the installed Load Latent node (H3 Motion Context or
-    Motion Context MultiRef, which both save clip N as <prefix>_0000N), so source_clip picks the latent by itself."""
+    """Load clip `clip` from a chain's latent folder (clip N is saved as <prefix>_0000N), so source_clip picks the
+    latent by itself. Uses Motion Context's Load Latent when that pack is installed, else Geiru Load Latent."""
+    cls = None
     try:
         import nodes as comfy_nodes
         cls = comfy_nodes.NODE_CLASS_MAPPINGS.get("MiniMaxH3MotionContextLoadLatent")
     except Exception:
         cls = None
     if cls is None:
-        raise RuntimeError(f"{who}: latent_folder needs H3 Motion Context or Motion Context MultiRef installed (their "
-                           "Load Latent reads the saved clips). Or leave latent_folder empty and plug a Load Latent "
-                           "into the source clip input.")
+        from .geiru_latent_io import GeiruLoadLatent as cls
     inst = cls()
     out = getattr(inst, getattr(cls, "FUNCTION", "load"))(latent_path=folder, clip_index=int(clip))[0]
     print(f"[{who}] source clip {clip} loaded from {folder}")

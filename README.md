@@ -9,7 +9,7 @@ ComfyUI nodes for long MiniMax H3 videos without the quality slowly falling apar
 This suite builds on other people's work. All credit to them:
 
 - **seitanism**: [ComfyUI-H3-Motion-Context-MultiRef](https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef). Holding the previous shot's real latents, masked, at the start of the next one is his method; Geiru Context is built on it.
-- **NikoDemon80**: [ComfyUI-H3-Motion-Context](https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context), the Chain node (copied in as [Geiru Chain](#geiru-chain), GPL-3.0), months of drift measurements, and the idea behind Window Director.
+- **NikoDemon80**: [ComfyUI-H3-Motion-Context](https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context), the Chain node (copied in as [Geiru Chain](#geiru-chain)), the Save Latent and Load Latent nodes (copied in as [Geiru Save Latent and Geiru Load Latent](#geiru-save-latent-and-geiru-load-latent)), the sound trimming in [Geiru Context Trim](#geiru-context-trim) (all GPL-3.0), months of drift measurements, and the idea behind Window Director.
 - **ethanfel (Lumifel)**: the context noise idea behind Geiru Context Noise ([ComfyUI-MiniMaxH3-Context-Loop](https://github.com/ethanfel/ComfyUI-MiniMaxH3-Context-Loop)), and [ComfyUI-H3-Prompt-IDE](https://github.com/ethanfel/ComfyUI-H3-Prompt-IDE).
 - **drozbay**: native H3 latent-mask support and the masked-extension method everything here relies on ([MaskVidExperiments](https://github.com/drozbay/MaskVidExperiments)).
 - **kijai**: ComfyUI's MiniMax H3 support and the H3 context windows ([PR #17425](https://github.com/Comfy-Org/ComfyUI/pull/17425)) that Hybrid Windows is built on, and the memory fix idea from [PR #17993](https://github.com/Comfy-Org/ComfyUI/pull/17993).
@@ -23,7 +23,7 @@ This suite builds on other people's work. All credit to them:
 
 Each chained H3 clip starts from the tail of the last one, so a little detail and colour is lost every clip and the loss stacks up.
 
-Clip 1's first frame is the only frame from before any drift. **Geiru Keystone** pulls every shot back toward it, so the loss can't stack up. Start with the [Easily Distracted Clown](#example-workflows) example.
+Clip 1's first frame is the only frame from before any drift. **Geiru Keystone** pulls every shot back toward it, so the loss can't stack up. Start with the [Geiru Toneido Default](#example-workflows) workflow.
 
 ## Nodes
 
@@ -41,6 +41,9 @@ Most important first. Everything is under the **Geiru Context Suite** category.
 | **Geiru Anchoring** | Holds a source's frames (and audio) at the end of this shot. |
 | **Geiru Shot Counter** | The shot number. Can follow the Motion Context Chain node's count. |
 | **Geiru Chain** | nikodemon's Motion Context Chain node, renamed. |
+| **Geiru Save Latent** | Saves a clip's latent (video + audio) so the next clip can continue from it. A copy of nikodemon's Motion Context Save Latent. |
+| **Geiru Load Latent** | Loads the previous clip's latent. A copy of nikodemon's Motion Context Load Latent. |
+| **Geiru Context Trim** | Cuts the overlap off each decoded clip (picture and sound) so the clips join back to back. |
 
 ## Degradation protection (one switch)
 
@@ -184,7 +187,7 @@ Like Geiru Context, but holds a source's frames at the end of the shot. **Recomm
 
 ## Geiru Chain
 
-A renamed copy of nikodemon's Chain node, so you can use it with Motion Context or seitanism's MultiRef (which share node names and has no Chain node). Keep Load Latent, Save Latent and Geiru Chain in the same group.
+A renamed copy of nikodemon's Chain node. It steps Geiru Load Latent and Geiru Save Latent, and also works with the Load / Save Latent nodes from Motion Context or seitanism's MultiRef. Keep Load Latent, Save Latent and Geiru Chain in the same group.
 
 | Button | What it does |
 |---|---|
@@ -194,13 +197,30 @@ A renamed copy of nikodemon's Chain node, so you can use it with Motion Context 
 | **Reset** | Sets Load 0 / Save 1. |
 | **Clear latents** | Deletes the saved shots in the Load folder. |
 
+## Geiru Save Latent and Geiru Load Latent
+
+Copies of the Save Latent and Load Latent nodes from **NikoDemon80**'s [ComfyUI-H3-Motion-Context](https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context) (GPL-3.0), renamed, so the workflows here need no other chain pack. All credit to him. The file format is the same, so files saved by either pack load in the other.
+
+| Node | Setting | Meaning |
+|---|---|---|
+| Save | `filename_prefix` | Folder and name under ComfyUI's output folder, e.g. `h3_ref2va/clip`. |
+| Save | `clip_index` | Which clip this is. Clip 2 is saved as `clip_00002.safetensors`; a re-roll overwrites it. 0 saves a new file every run. |
+| Load | `latent_path` | The chain folder (the same folder Save uses). |
+| Load | `clip_index` | The clip to continue from. 0 on the first clip, which loads nothing. |
+| Load | `stock_format` | On = a standard H3 latent that stock nodes accept. |
+
+## Geiru Context Trim
+
+Goes between the decode and the video save. With `overlap_frames` 39 and `drop_last` 17 (the same as Geiru Context), it cuts the held 22 frames off the front of every clip but the first, and 17 off the end of every clip but the last, so the saved clips join back to back. Sound is cut to match. Connect the Shot Counter's `shot_number` and set `first_shot` / `last_shot` so the first and last clips keep their ends. The sound trimming follows the Trim node in nikodemon's Motion Context.
+
 ## Example workflows
 
 Copies with plain names are in [Workflows with Boring Names](example_workflows/workflows_with_boring_names).
 
 | Workflow | Boring name | What it is |
 |---|---|---|
-| **Easily Distracted Clown** | `long_chain_keystone_attention_and_context_noise` | **Current default for continuations.** Context Noise + Keystone + Keystone Attention. |
+| **Geiru Toneido Default** | `default_geiru_context_degradation_protection_workflow` | **Current default for continuations.** Context Noise + Keystone + Keystone Attention, with Geiru Save / Load Latent and Context Trim. |
+| Easily Distracted Clown | `long_chain_keystone_attention_and_context_noise` | Context Noise + Keystone + Keystone Attention. |
 | **Clown Biker Babe** | `hybrid_windows_window_director_8_windows` | **Current default for Hybrid Windows.** Window Director, 60 s in 8 windows. |
 | Mad Clown Inventor | `long_chain_keystone_and_late_lock` | Keystone + capstone + Late Lock. |
 | Noisy Clown | `long_chain_plus_context_noise` | Mad Clown Inventor + Context Noise. |
@@ -213,7 +233,7 @@ Copies with plain names are in [Workflows with Boring Names](example_workflows/w
 
 **Chain examples:** load your pictures, write the prompt in **H3 Prompt IDE**, and press **Chain** (or **Run/Re-roll**) on Geiru Chain, not ComfyUI's Run. **Window Director examples:** start with **Run/Re-roll**; the READ ME note walks through it.
 
-**Other packs the examples use:** [ComfyUI-H3-Motion-Context](https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context) or [MultiRef](https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef) (one, not both), [ComfyUI-H3-Prompt-IDE](https://github.com/ethanfel/ComfyUI-H3-Prompt-IDE), [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes), [ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite), [rgthree-comfy](https://github.com/rgthree/rgthree-comfy), [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts), [ComfyUI-Easy-Use](https://github.com/yolain/ComfyUI-Easy-Use), [ComfyMath](https://github.com/evanspearman/ComfyMath).
+**Other packs the examples use:** [ComfyUI-H3-Prompt-IDE](https://github.com/ethanfel/ComfyUI-H3-Prompt-IDE), [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes), [ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite), [rgthree-comfy](https://github.com/rgthree/rgthree-comfy), [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts), [ComfyUI-Easy-Use](https://github.com/yolain/ComfyUI-Easy-Use), [ComfyMath](https://github.com/evanspearman/ComfyMath).
 
 ## Moved to experimental repos
 

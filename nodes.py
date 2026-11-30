@@ -572,7 +572,7 @@ class H3ClownShotCounter:
     FUNCTION = "count"
     DESCRIPTION = ("classic: shot_number is the box, and it changes by itself: fixed = never, increment = +1 each run, "
                    "increment after accept = +1 after an accepted Prophecy run (one at a time only), "
-                   "follow motion context = copies Motion Context Save Latent's clip_index each run (read only). "
+                   "follow motion context = copies the Save Latent's clip_index (Geiru or Motion Context) each run (read only). "
                    "count saved latents: the shot is worked out when the run starts = highest saved clip in latent_prefix + 1. "
                    "A rejected Prophecy ending saves nothing, so a batch rerolls the same shot until one is accepted, then moves on. "
                    "Each new chain needs its own empty folder. "
@@ -586,7 +586,7 @@ class H3ClownShotCounter:
                 "shot_counter": (["increment after accept", "increment", "decrement", "fixed", "follow motion context"],
                                  {"default": "increment after accept",
                                   "tooltip": "classic mode only. increment / decrement: +1 / -1 each time you hit run. increment after accept: +1 after an accepted Prophecy run. fixed: never. "
-                                             "follow motion context: copies Motion Context Save Latent's clip_index each run (the Chain node's count); never changes it."}),
+                                             "follow motion context: copies the Save Latent's clip_index (Geiru or Motion Context) each run (the Chain node's count); never changes it."}),
                 "use_classic_counter": ("BOOLEAN", {"default": True, "label_on": "classic (the shot_number box)",
                                                     "label_off": "count saved latents",
                                                     "tooltip": "Off = shot = highest saved latent in latent_prefix + 1, worked out at run time. Works with batches."}),

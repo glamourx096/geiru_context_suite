@@ -1626,7 +1626,7 @@
     }
    },
    "widgets_values": [
-    "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nGeiru Hybrid Windows + Geiru Window Director (Geiru Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\nNeeds ComfyUI updated to a version with MiniMax H3 context windows (PR #17425).\n\nH3 Prompt IDE (the eight window prompt nodes):\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nSave Latent (the SAVE LATENT node) - install ONE of these, not both (they use the same node names). Optional: delete the node if you don't want the latent saved.\n  H3 Motion Context: https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context\n  H3 Motion Context MultiRef: https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef\n\nKJNodes (the VRAM saver and Sage attention nodes, optional - bypass them if you don't have them):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing.\n"
+    "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nGeiru Hybrid Windows + Geiru Window Director (Geiru Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\nGeiru Save / Load Latent are in the suite too (copies of NikoDemon80's H3 Motion Context Save / Load Latent).\nNeeds ComfyUI updated to a version with MiniMax H3 context windows (PR #17425).\n\nH3 Prompt IDE (the eight window prompt nodes):\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (the VRAM saver and Sage attention nodes, optional - bypass them if you don't have them):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing.\n"
    ],
    "color": "#432",
    "bgcolor": "#653"
@@ -2213,7 +2213,7 @@
   },
   {
    "id": 3063,
-   "type": "MiniMaxH3MotionContextSaveLatent",
+   "type": "GeiruSaveLatent",
    "pos": [
     4057.9266338657344,
     310.73366134265393
@@ -2261,10 +2261,7 @@
    ],
    "title": "SAVE LATENT (hybrid windows)",
    "properties": {
-    "cnr_id": "comfyui-h3-motion-context",
-    "ver": "5335715abe54c1a9bfbe3494da29aae3e8635ce3",
-    "Node name for S&R": "MiniMaxH3MotionContextSaveLatent",
-    "aux_id": "NikoDemon80/ComfyUI-H3-Motion-Context",
+    "Node name for S&R": "GeiruSaveLatent",
     "ue_properties": {
      "widget_ue_connectable": {
       "filename_prefix": true,
@@ -2277,7 +2274,9 @@
    "widgets_values": [
     "latents/geiru_window_director/clown_biker_babe",
     0
-   ]
+   ],
+   "color": "#c2407a",
+   "bgcolor": "#000000"
   },
   {
    "id": 3066,

@@ -46,7 +46,7 @@ api.addEventListener("executing", (e) => {
     if (e?.detail == null) for (const n of counters()) checkFolder(n);  // a run finished: recount
 });
 
-const MC_SAVE = "MiniMaxH3MotionContextSaveLatent";
+const MC_SAVES = ["MiniMaxH3MotionContextSaveLatent", "GeiruSaveLatent"];
 const MC_CHAIN = "MiniMaxH3MotionContextChain";
 const CLOWN_CHAIN = "H3ClownChain";
 
@@ -63,7 +63,7 @@ function groupHas(g, node) {
 
 // the Motion Context Save Latent this counter follows: the only one, or the one sharing a group with the counter
 function saveNodeFor(counter) {
-    const saves = allNodes().filter((n) => (n.comfyClass || n.type) === MC_SAVE);
+    const saves = allNodes().filter((n) => MC_SAVES.includes(n.comfyClass || n.type));
     if (saves.length <= 1) return saves[0] || null;
     for (const g of app.graph?._groups || app.graph?.groups || []) {
         if (!groupHas(g, counter)) continue;
@@ -142,7 +142,7 @@ app.registerExtension({
                         if (n._clownShot != null) lines.push([`OUTPUT: SHOT ${n._clownShot}`, "#ffd75e", "bold 15px sans-serif"]);
                         if (isFollow(n)) {
                             const s = followedShot(n);
-                            lines.push([s == null ? "no Motion Context Save Latent found" : `following Save Latent: next run shot ${s}`,
+                            lines.push([s == null ? "no Save Latent found" : `following Save Latent: next run shot ${s}`,
                                         "#8fd3ff", "bold 13px sans-serif"]);
                         } else if (classic) {
                             if (n._clownShot == null)

@@ -18,6 +18,11 @@ _CHAIN_NAMES = {k: "Geiru Chain" for k in _CHAIN_NAMES}
 for _cls in _CHAIN_NODES.values():
     _cls.CATEGORY = "Geiru Context Suite"
 
+# Geiru Save / Load Latent are copies of nikodemon's Motion Context Save / Load Latent (same file format).
+from .geiru_latent_io import NODE_CLASS_MAPPINGS as _IO_NODES, NODE_DISPLAY_NAME_MAPPINGS as _IO_NAMES
+from .geiru_context_trim import NODE_CLASS_MAPPINGS as _TRIM_NODES, NODE_DISPLAY_NAME_MAPPINGS as _TRIM_NAMES
+_HW_NODES, _HW_NAMES = {**_HW_NODES, **_IO_NODES, **_TRIM_NODES}, {**_HW_NAMES, **_IO_NAMES, **_TRIM_NAMES}
+
 NODE_CLASS_MAPPINGS = {**NODE_CLASS_MAPPINGS, **_CHAIN_NODES, **_KEY_NODES, **_NOISE_NODES, **_KA_NODES, **_HW_NODES}
 NODE_DISPLAY_NAME_MAPPINGS = {**NODE_DISPLAY_NAME_MAPPINGS, **_CHAIN_NAMES, **_KEY_NAMES, **_NOISE_NAMES, **_KA_NAMES, **_HW_NAMES}
 

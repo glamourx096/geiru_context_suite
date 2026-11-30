@@ -1703,17 +1703,17 @@
         }
       },
       "widgets_values": [
-        "EASILY DISTRACTED CLOWN: a Geiru Chain workflow with Geiru Context Noise, Geiru Keystone and Geiru Keystone Attention. Geiru Context -> Context Noise -> Keystone -> sampler, with the model plugged through Context Noise, Keystone and Keystone Attention to the guider. Geiru Context's degradation_protection switch turns Keystone, Keystone Attention and Context Noise on or off together: on for long stretches of one scene, off around cuts.\n\nCONTEXT NOISE is set to 1. If the scene cuts, first try prompting more deliberately. If that doesn't work, turning the noise down to 0.8 is optional, but it may cause the image to degrade faster.\n\nGEIRU KEYSTONE locks clip 1's first frame (keystone) into the start of every shot. source_clip on Keystone picks which clip it comes from (1 by default), and Keystone loads that clip itself from latent_folder (h3_ref2va, the folder this chain saves to). To switch the source when the scene changes, just change source_clip. With the model plugged through Keystone, the real frame 0 is put back after sampling. Skips the first shot.\n\nGEIRU KEYSTONE ATTENTION makes the keystone pull harder than the carried context (the held frames from the last clip), on the lighting blocks (31-33, 36-44, 47). It helps hold clip 1's brightness and look down a long chain. balance 20 = the keystone pulls 20 times harder than the context; the context gives up exactly what the keystone gains, and the prompt, references, sound and new frames keep their normal share. 1 = off. custom blocks lets you type your own blocks.\n\nHOW TO USE (H3 Motion Context 0.6.2)\n\nUse the buttons on the GEIRU CHAIN node, not ComfyUI's Run:\n\u2022 Run / Re-roll: make the current clip again (change the seed for a new take)\n\u2022 Approve: keep this clip and make the next one\n\u2022 Chain: keep approving automatically (segments = how many clips, 0 = until Stop)\n\u2022 Reset: back to the start (Load 0 / Save 1)\n\u2022 Clear latents: delete the saved clips in the folder\n\nFirst clip: Load 0 / Save 1 (nothing is loaded, it starts fresh).\nThen Load 1 / Save 2, and so on. The buttons step these for you.\n\nLoad, Save and Geiru Chain must stay inside the \"Context + Load/Save + Chain\" group or the buttons do nothing.\n\nEach clip is saved whole to output/h3_ref2va/. Join them the normal way: cut the last 39 frames of every clip but the last (Seamless Video Combiner's End pair: End Overlap 39, End Join 0).\n\nLength must be 17k+5 frames (192 = 8 s, 243 = 10 s, 362 = 15 s).\nSet resolution and length on the PROMPT node (480x864 = 9:16 at 0.5 MP).\n\nRefer to pictures in the prompt as <Picture 1>, <Picture 2>... in the order they plug into ref_image_0, ref_image_1..."
+        "EASILY DISTRACTED CLOWN: a Geiru Chain workflow with Geiru Context Noise, Geiru Keystone and Geiru Keystone Attention. Geiru Context -> Context Noise -> Keystone -> sampler, with the model plugged through Context Noise, Keystone and Keystone Attention to the guider. Geiru Context's degradation_protection switch turns Keystone, Keystone Attention and Context Noise on or off together: on for long stretches of one scene, off around cuts.\n\nCONTEXT NOISE is set to 1. If the scene cuts, first try prompting more deliberately. If that doesn't work, turning the noise down to 0.8 is optional, but it may cause the image to degrade faster.\n\nGEIRU KEYSTONE locks clip 1's first frame (keystone) into the start of every shot. source_clip on Keystone picks which clip it comes from (1 by default), and Keystone loads that clip itself from latent_folder (h3_ref2va, the folder this chain saves to). To switch the source when the scene changes, just change source_clip. With the model plugged through Keystone, the real frame 0 is put back after sampling. Skips the first shot.\n\nGEIRU KEYSTONE ATTENTION makes the keystone pull harder than the carried context (the held frames from the last clip), on the lighting blocks (31-33, 36-44, 47). It helps hold clip 1's brightness and look down a long chain. balance 20 = the keystone pulls 20 times harder than the context; the context gives up exactly what the keystone gains, and the prompt, references, sound and new frames keep their normal share. 1 = off. custom blocks lets you type your own blocks.\n\nHOW TO USE\n\nUse the buttons on the GEIRU CHAIN node, not ComfyUI's Run:\n\u2022 Run / Re-roll: make the current clip again (change the seed for a new take)\n\u2022 Approve: keep this clip and make the next one\n\u2022 Chain: keep approving automatically (segments = how many clips, 0 = until Stop)\n\u2022 Reset: back to the start (Load 0 / Save 1)\n\u2022 Clear latents: delete the saved clips in the folder\n\nFirst clip: Load 0 / Save 1 (nothing is loaded, it starts fresh).\nThen Load 1 / Save 2, and so on. The buttons step these for you.\n\nLoad, Save and Geiru Chain must stay inside the \"Context + Load/Save + Chain\" group or the buttons do nothing.\n\nEach clip is saved whole to output/h3_ref2va/. Join them the normal way: cut the last 39 frames of every clip but the last (Seamless Video Combiner's End pair: End Overlap 39, End Join 0).\n\nLength must be 17k+5 frames (192 = 8 s, 243 = 10 s, 362 = 15 s).\nSet resolution and length on the PROMPT node (480x864 = 9:16 at 0.5 MP).\n\nRefer to pictures in the prompt as <Picture 1>, <Picture 2>... in the order they plug into ref_image_0, ref_image_1..."
       ],
       "widgets_values_named": {
-        "text": "HOW TO USE (H3 Motion Context 0.6.2)\n\nUse the buttons on the CLOWN CHAIN node, not ComfyUI's Run:\n\u2022 Run / Re-roll: make the current clip again (change the seed for a new take)\n\u2022 Approve: keep this clip and make the next one\n\u2022 Chain: keep approving automatically (segments = how many clips, 0 = until Stop)\n\u2022 Reset: back to the start (Load 0 / Save 1)\n\u2022 Clear latents: delete the saved clips in the folder\n\nFirst clip: Load 0 / Save 1 (nothing is loaded, it starts fresh).\nThen Load 1 / Save 2, and so on. The buttons step these for you.\n\nLoad, Save and Clown Chain must stay inside the blue group or the buttons do nothing.\n\nEach clip is saved to output/h3_ref2va/ already trimmed, so you can drop them on a timeline back to back.\n\nLength must be 17k+5 frames (192 = 8 s, 243 = 10 s, 362 = 15 s).\nSet resolution and length on the PROMPT node (480x864 = 9:16 at 0.5 MP).\n\nRefer to pictures in the prompt as <Picture 1>, <Picture 2>... in the order they plug into ref_image_0, ref_image_1..."
+        "text": "EASILY DISTRACTED CLOWN: a Geiru Chain workflow with Geiru Context Noise, Geiru Keystone and Geiru Keystone Attention. Geiru Context -> Context Noise -> Keystone -> sampler, with the model plugged through Context Noise, Keystone and Keystone Attention to the guider. Geiru Context's degradation_protection switch turns Keystone, Keystone Attention and Context Noise on or off together: on for long stretches of one scene, off around cuts.\n\nCONTEXT NOISE is set to 1. If the scene cuts, first try prompting more deliberately. If that doesn't work, turning the noise down to 0.8 is optional, but it may cause the image to degrade faster.\n\nGEIRU KEYSTONE locks clip 1's first frame (keystone) into the start of every shot. source_clip on Keystone picks which clip it comes from (1 by default), and Keystone loads that clip itself from latent_folder (h3_ref2va, the folder this chain saves to). To switch the source when the scene changes, just change source_clip. With the model plugged through Keystone, the real frame 0 is put back after sampling. Skips the first shot.\n\nGEIRU KEYSTONE ATTENTION makes the keystone pull harder than the carried context (the held frames from the last clip), on the lighting blocks (31-33, 36-44, 47). It helps hold clip 1's brightness and look down a long chain. balance 20 = the keystone pulls 20 times harder than the context; the context gives up exactly what the keystone gains, and the prompt, references, sound and new frames keep their normal share. 1 = off. custom blocks lets you type your own blocks.\n\nHOW TO USE\n\nUse the buttons on the GEIRU CHAIN node, not ComfyUI's Run:\n\u2022 Run / Re-roll: make the current clip again (change the seed for a new take)\n\u2022 Approve: keep this clip and make the next one\n\u2022 Chain: keep approving automatically (segments = how many clips, 0 = until Stop)\n\u2022 Reset: back to the start (Load 0 / Save 1)\n\u2022 Clear latents: delete the saved clips in the folder\n\nFirst clip: Load 0 / Save 1 (nothing is loaded, it starts fresh).\nThen Load 1 / Save 2, and so on. The buttons step these for you.\n\nLoad, Save and Geiru Chain must stay inside the \"Context + Load/Save + Chain\" group or the buttons do nothing.\n\nEach clip is saved whole to output/h3_ref2va/. Join them the normal way: cut the last 39 frames of every clip but the last (Seamless Video Combiner's End pair: End Overlap 39, End Join 0).\n\nLength must be 17k+5 frames (192 = 8 s, 243 = 10 s, 362 = 15 s).\nSet resolution and length on the PROMPT node (480x864 = 9:16 at 0.5 MP).\n\nRefer to pictures in the prompt as <Picture 1>, <Picture 2>... in the order they plug into ref_image_0, ref_image_1..."
       },
       "color": "#432",
       "bgcolor": "#653"
     },
     {
       "id": 2021,
-      "type": "MiniMaxH3MotionContextLoadLatent",
+      "type": "GeiruLoadLatent",
       "pos": [
         2680,
         394
@@ -1753,14 +1753,21 @@
           "links": [
             67
           ]
+        },
+        {
+          "name": "clip_index",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "shot",
+          "type": "INT",
+          "links": null
         }
       ],
       "title": "LOAD previous clip (continue from)",
       "properties": {
-        "cnr_id": "comfyui-h3-motion-context",
-        "ver": "5335715abe54c1a9bfbe3494da29aae3e8635ce3",
-        "Node name for S&R": "MiniMaxH3MotionContextLoadLatent",
-        "aux_id": "NikoDemon80/ComfyUI-H3-Motion-Context",
+        "Node name for S&R": "GeiruLoadLatent",
         "ue_properties": {
           "widget_ue_connectable": {},
           "version": "7.8",
@@ -1769,18 +1776,22 @@
       },
       "widgets_values": [
         "h3_ref2va",
-        0
+        0,
+        false,
+        "output"
       ],
       "widgets_values_named": {
         "latent_path": "h3_ref2va",
-        "clip_index": 0
+        "clip_index": 0,
+        "stock_format": false,
+        "folder": "output"
       },
-      "color": "#1f1f48",
-      "bgcolor": "rgba(24,24,27,.9)"
+      "color": "#c2407a",
+      "bgcolor": "#000000"
     },
     {
       "id": 2022,
-      "type": "MiniMaxH3MotionContextSaveLatent",
+      "type": "GeiruSaveLatent",
       "pos": [
         2680,
         588
@@ -1828,10 +1839,7 @@
       ],
       "title": "SAVE this clip (for the next one)",
       "properties": {
-        "cnr_id": "comfyui-h3-motion-context",
-        "ver": "5335715abe54c1a9bfbe3494da29aae3e8635ce3",
-        "Node name for S&R": "MiniMaxH3MotionContextSaveLatent",
-        "aux_id": "NikoDemon80/ComfyUI-H3-Motion-Context",
+        "Node name for S&R": "GeiruSaveLatent",
         "ue_properties": {
           "widget_ue_connectable": {},
           "version": "7.8",
@@ -1846,8 +1854,8 @@
         "filename_prefix": "h3_ref2va/clip",
         "clip_index": 1
       },
-      "color": "#1f1f48",
-      "bgcolor": "rgba(24,24,27,.9)"
+      "color": "#c2407a",
+      "bgcolor": "#000000"
     },
     {
       "id": 2030,
@@ -2315,10 +2323,10 @@
         }
       },
       "widgets_values": [
-        "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClown nodes, Geiru Keystone, Geiru Keystone Attention, Geiru Context Noise + Geiru Chain (Geiru Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\n\nLoad / Save Latent - install ONE of these, not both (they use the same node names):\n  H3 Motion Context: https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context\n  H3 Motion Context MultiRef: https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
+        "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClown nodes, Geiru Keystone, Geiru Keystone Attention, Geiru Context Noise + Geiru Chain (Geiru Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\nGeiru Save / Load Latent are in the suite too (copies of NikoDemon80's H3 Motion Context Save / Load Latent).\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
       ],
       "widgets_values_named": {
-        "text": "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClown nodes + Clown Chain (Clown Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\n\nLoad / Save Latent - install ONE of these, not both (they use the same node names):\n  H3 Motion Context: https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context\n  H3 Motion Context MultiRef: https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nComfyUI-Custom-Scripts (Show Text):\nhttps://github.com/pythongosssss/ComfyUI-Custom-Scripts\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
+        "text": "WHERE TO GET THE NODES IN THIS WORKFLOW\n\nClown nodes, Geiru Keystone, Geiru Keystone Attention, Geiru Context Noise + Geiru Chain (Geiru Context Suite):\nhttps://github.com/roycho87/geiru_context_suite\nGeiru Save / Load Latent are in the suite too (copies of NikoDemon80's H3 Motion Context Save / Load Latent).\n\nH3 Prompt IDE:\nhttps://github.com/ethanfel/ComfyUI-H3-Prompt-IDE\n\nKJNodes (MiniMax low-VRAM / Sage attention nodes):\nhttps://github.com/kijai/ComfyUI-KJNodes\n\nVideoHelperSuite (Video Combine):\nhttps://github.com/Kosinkadink/ComfyUI-VideoHelperSuite\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing."
       },
       "color": "#432",
       "bgcolor": "#653"
