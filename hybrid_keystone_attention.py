@@ -24,7 +24,8 @@ KEY = "geiru_hybrid_keystone_attention"
 
 
 # Which ways of doing the balanced attention work on this machine: None = not tried yet, True / False once known.
-_WORKS = {"sage": None, "own": None, "torch": None, "mask": None}
+_WORKS = {"sage": None, "own": None, "torch": None, "mask": None, "flash": None}
+_HAS_FLASH = {}
 
 
 
@@ -39,6 +40,27 @@ def _torch_lse(q, k, v, scale):
     """PyTorch's memory-efficient attention kernel, which also returns each row's log-sum-exp. q, k, v: [B, H, T, D]."""
     o, lse = torch.ops.aten._scaled_dot_product_efficient_attention(q, k, v, None, True, 0.0, False, scale=scale)[:2]
     return o, lse.float()[..., :q.shape[2]]
+
+
+def _flash_lse(q, k, v, scale):
+    """PyTorch's flash attention kernel, which also returns each row's log-sum-exp. It's what ComfyUI's PyTorch
+    attention runs on for fp16 / bf16 where PyTorch is built with it (Linux; the Windows builds are not), so the
+    balanced attention takes one full pass there instead of two. From claudia (TSC). q, k, v: [B, H, T, D]."""
+    r = torch.ops.aten._scaled_dot_product_flash_attention(q, k, v, 0.0, False, False, scale=scale)
+    return r[0], r[1].float()[..., :q.shape[2]]
+
+
+def _has_flash(q):
+    """Whether PyTorch's flash kernel runs for this device and dtype (checked once, quietly, with a tiny call)."""
+    ck = (str(q.device), str(q.dtype))
+    if ck not in _HAS_FLASH:
+        try:
+            t = torch.zeros(1, 1, 8, 8, device=q.device, dtype=q.dtype)
+            _flash_lse(t, t, t, 8 ** -0.5)
+            _HAS_FLASH[ck] = True
+        except Exception:
+            _HAS_FLASH[ck] = False
+    return _HAS_FLASH[ck]
 
 
 def _sage_lse(q, k, v, scale):
@@ -268,7 +290,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
         scale = d ** -0.5
         B, H, T, _ = qb.shape
         S_len = kb.shape[2]
-        if whole and own is not None and route == "own":
+        if whole and own is not None and route in ("own", "flash"):
             # whole pie on an attention that takes a bias: the keystone's scores get +log(balance), one pass
             def with_bias():
                 row = torch.zeros([1, S_len], dtype=kb.dtype, device=kb.device)
@@ -289,12 +311,12 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
         kK, vK = kb.index_select(2, ki), vb.index_select(2, ki)
         kC, vC = (None, None) if whole else (kb.index_select(2, ci), vb.index_select(2, ci))
 
-        def with_lse(main):
+        def with_lse(main, small=_torch_lse):
             out, lse = main()
-            oK, lseK = _torch_lse(qb, kK, vK, scale)
+            oK, lseK = small(qb, kK, vK, scale)
             if whole:                                # whole pie: the context's part isn't needed
                 return out, oK, None, torch.exp(lseK - lse).unsqueeze(-1), None
-            oC, lseC = _torch_lse(qb, kC, vC, scale)
+            oC, lseC = small(qb, kC, vC, scale)
             return out, oK, oC, torch.exp(lseK - lse).unsqueeze(-1), torch.exp(lseC - lse).unsqueeze(-1)
 
         def with_own():
@@ -312,9 +334,12 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             return out, oK, oC, pK, pC
 
         r = None
+        if route == "flash":
+            r = _try("flash", "PyTorch's flash kernel, one pass",
+                     lambda: with_lse(lambda: _flash_lse(qb, kb, vb, scale), _flash_lse))
         if route == "sage":
             r = _try("sage", "Sage", lambda: with_lse(lambda: _sage_lse(qb, kb, vb, scale)))
-        if r is None and own is not None and route in ("sage", "own"):
+        if r is None and own is not None and route in ("sage", "own", "flash"):
             r = _try("own", "the attention the model is set to", with_own)
         if r is None:
             r = _try("torch", "PyTorch's memory-efficient kernel", lambda: with_lse(lambda: _torch_lse(qb, kb, vb, scale)))
@@ -399,7 +424,11 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
 
             picked = "optimized_attention_override" in topts or getattr(pref, "function", None) is not None
             default = getattr(comfy_attention.optimized_attention, "__name__", "")
-            return ("sage" if not picked and default == "attention_sage" else "own"), own
+            if not picked and default == "attention_sage":
+                return "sage", own
+            # ComfyUI on its PyTorch attention: one pass on the flash kernel where PyTorch has it (the forward
+            # below checks), otherwise the same two passes as any other attention
+            return ("flash" if not picked and default == "attention_pytorch" else "own"), own
 
         def forward(self, x, rope_freqs=None, transformer_options={}):
             topts = transformer_options if isinstance(transformer_options, dict) else {}
@@ -442,6 +471,8 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             # follows Kijai's low VRAM head_chunks when it's set
             n = max(1, min(int(topts.get("minimax_head_chunks", 4) or 4), self.heads))
             route, own = how(self, topts)
+            if route == "flash" and not _has_flash(q):
+                route = "own"
             out = torch.empty((s_len, self.heads * self.head_dim), dtype=dtype, device=device)
             hs = 0
             for size in [self.heads // n + (1 if i < self.heads % n else 0) for i in range(n)]:
