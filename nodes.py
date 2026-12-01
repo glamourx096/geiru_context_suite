@@ -158,6 +158,18 @@ def _feather(mask, start, length, ticks, from_end):
         mask[..., idx] = v
 
 
+def _fit_mask(m, part):
+    """A mask still at pixel size (Set Latent Noise Mask) brought to its stream's latent shape, so a
+    region it holds (e.g. the original side of a side by side) is kept instead of reset to all ones."""
+    if m.shape == part.shape:
+        return m
+    try:
+        import comfy.utils
+        return comfy.utils.reshape_mask(m.to(device=part.device, dtype=torch.float32), part.shape).to(part.dtype)
+    except Exception:
+        return m
+
+
 def _carry_masks(latent, parts, packed, vi):
     """Existing noise mask if it matches, otherwise fresh all-ones masks."""
     old = latent.get("noise_mask", None)
@@ -168,7 +180,7 @@ def _carry_masks(latent, parts, packed, vi):
         masks = [torch.ones_like(p) for p in parts]
         if old is not None and not packed:
             masks[vi] = old
-    return masks
+    return [_fit_mask(m, p) for m, p in zip(masks, parts)]
 
 
 def _pack(latent, parts, masks, packed, who):
