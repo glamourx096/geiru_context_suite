@@ -99,6 +99,8 @@ Put it on the model line right before the guider and plug Keystone's `av_latent`
 | `take_from` | **context slice** (default, recommended): only the carried frames give up attention, about 5-10% slower. **whole pie**: everything gives up a little, near-free, holds less well. |
 | `block_mode` / `blocks` | `lighting blocks`, or `custom blocks` with your own list. |
 
+**With H3 Streamed Blocks (MAINodes):** set `kv_store` to **bf16 (exact)** and `kv_block` to **0** (the defaults). Same for Hybrid Windows' keystone attention.
+
 ## Geiru Context Noise
 
 ethanfel's context noise on Geiru Context's held frames: most noise at the start of the held context, none at the join, so H3 reads the context instead of copying it. Strength 1, fade linear.
