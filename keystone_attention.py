@@ -46,6 +46,26 @@ def _skips_attention(fn):
     mod = str(getattr(f, "__module__", "") or "") + " " + str(getattr(getattr(f, "__code__", None), "co_filename", "") or "")
     return "vram_lab" in mod
 
+def _stream_cfg(fn):
+    """The settings of a MAINodes H3 Streamed Blocks replacement (read from its closure), or None."""
+    f = getattr(fn, "__func__", fn)
+    for cell in getattr(f, "__closure__", None) or ():
+        try:
+            c = cell.cell_contents
+        except ValueError:
+            continue
+        if isinstance(c, dict) and "q_chunk" in c and "kv_block" in c:
+            return c
+    return None
+
+
+def _stream_takes_override(cfg):
+    """True when the streamed block does its attention through ComfyUI's attention function (its exact bf16 mode),
+    where an attention override is honoured. Its approximate K/V stores and kv_block use their own kernels."""
+    return cfg is not None and not cfg.get("kv_block") and not any(
+        cfg.get(k) for k in ("kv_int8", "kv_sage", "kv_fp4", "kv_mix"))
+
+
 def _torch_lse(q, k, v, scale):
     """PyTorch's memory-efficient attention kernel, which also returns each row's log-sum-exp. q, k, v: [B, H, T, D]."""
     o, lse = torch.ops.aten._scaled_dot_product_efficient_attention(q, k, v, None, True, 0.0, False, scale=scale)[:2]
@@ -254,22 +274,69 @@ class GeiruKeystoneAttention:
                 def run(args, extra, _fn=fn, _i=i):
                     original = extra["original_block"]
                     if _skips_attention(_fn):
-                        # a whole-block replacement that does its own attention (MAINodes' H3 Streamed
-                        # Blocks): on calls where the balance applies, this block runs H3's normal block so
-                        # this node's attention is used; every other call stays on the replacement
-                        st = (args.get("transformer_options") or {}).get(KEY)
-                        if st and st.get("on", True) and st.get("key") is not None:
+                        # a whole-block replacement that does its own attention (MAINodes' H3 Streamed Blocks)
+                        topts = args.get("transformer_options") or {}
+                        st = topts.get(KEY)
+                        if not (st and st.get("on", True) and st.get("key") is not None):
+                            return _fn(args, extra)
+                        idx = indices(topts, args["img"].shape[0], args["img"].device)
+                        if idx is None:
+                            return _fn(args, extra)
+                        if _stream_takes_override(_stream_cfg(_fn)):
+                            # the streamed block stays as it is (chunked, low memory); each chunk's attention
+                            # comes here through ComfyUI's attention override and gets the balance
                             if not stats.get("stream_note"):
                                 stats["stream_note"] = True
-                                logging.info("[%s] H3 Streamed Blocks is on: on keystone calls this node's blocks "
-                                             "(%s) run H3's normal block so the balance applies (more memory on "
-                                             "those blocks); every other block stays streamed", WHO, _ranges(chosen))
-                            # run the block itself (not ComfyUI's original_block, which also passes attention=,
-                            # a keyword some block patches, e.g. Kijai's Low VRAM block, don't take)
-                            blk = m.get_model_object("diffusion_model").blocks[_i]
-                            return {"img": blk(args["img"], args["t_emb"], args["mod_segments"], args["rope_freqs"],
-                                               transformer_options=args["transformer_options"])}
-                        return _fn(args, extra)
+                                logging.info("[%s] H3 Streamed Blocks is on: this node's blocks (%s) stay streamed, "
+                                             "with the balance applied to each chunk's attention", WHO, _ranges(chosen))
+                            ki, ci = idx
+                            before = topts.get("optimized_attention_override")
+                            if before is not None:
+                                sparse, under = _under_sparse(before)
+                                if sparse:
+                                    before = under
+
+                            def override(func, q, k, v, heads, mask=None, _before=before, **kw):
+                                def plain(qg, kg, vg, hh, mk):
+                                    if _before is not None:
+                                        return _before(func, qg, kg, vg, hh, mask=mk, **kw)
+                                    return func(qg, kg, vg, hh, mask=mk, **kw)
+                                if mask is not None or not kw.get("skip_reshape") or q.dim() != 4:
+                                    return plain(q, k, v, heads, mask)
+
+                                def own(qg, kg, vg, mask=None):
+                                    hh = qg.shape[1]
+                                    o = plain(qg, kg, vg, hh, mask)
+                                    return o.reshape(qg.shape[0], qg.shape[2], hh, -1).transpose(1, 2)
+                                name = getattr(func, "__name__", "")
+                                if _before is not None:
+                                    route = "own"
+                                elif name == "attention_sage":
+                                    route = "sage"
+                                elif name == "attention_pytorch":
+                                    # no flash (Windows): PyTorch's efficient kernel in one pass. A little slower
+                                    # than two passes of the model's own attention, but it needs no extra
+                                    # value-sized tensor per chunk, and streamed blocks are there to save memory
+                                    route = "flash" if _has_flash(q) else "torch"
+                                else:
+                                    route = "own"
+                                return balanced(q, k, v, ki, ci, _i, route, own)
+
+                            return _fn({**args, "transformer_options": {**topts, "optimized_attention_override": override}},
+                                       extra)
+                        # its approximate modes use their own attention kernels: on calls where the balance
+                        # applies, this block runs H3's normal block so this node's attention is used (more
+                        # memory on those blocks); every other call stays on the replacement
+                        if not stats.get("stream_note"):
+                            stats["stream_note"] = True
+                            logging.info("[%s] H3 Streamed Blocks is on: on keystone calls this node's blocks "
+                                         "(%s) run H3's normal block so the balance applies (more memory on "
+                                         "those blocks); every other block stays streamed", WHO, _ranges(chosen))
+                        # run the block itself (not ComfyUI's original_block, which also passes attention=,
+                        # a keyword some block patches, e.g. Kijai's Low VRAM block, don't take)
+                        blk = m.get_model_object("diffusion_model").blocks[_i]
+                        return {"img": blk(args["img"], args["t_emb"], args["mod_segments"], args["rope_freqs"],
+                                           transformer_options=topts)}
 
                     def plain(a):
                         st = (a.get("transformer_options") or {}).get(KEY)
