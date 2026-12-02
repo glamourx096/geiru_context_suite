@@ -154,7 +154,15 @@ def _by_head_groups(run, put, sizes, tokens):
                              "time instead of %d)", WHO, half, b - a)
             _GROUP_CAP[tokens] = min(half, _GROUP_CAP.get(tokens) or half)
             _make_room(quiet=True)
-            work[:0] = [(a, a + half), (a + half, b)]
+            # everything still to do in this call is cut to the new size too, so the groups after this one don't
+            # each have to fail before they are split
+            cap = _GROUP_CAP[tokens]
+            todo, work = [(a, b)] + work, []
+            for x, y in todo:
+                while y - x > cap:
+                    work.append((x, x + cap))
+                    x += cap
+                work.append((x, y))
             continue
         put(a, b, o)
         del o
