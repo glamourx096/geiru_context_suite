@@ -63,6 +63,32 @@ def _free_vram():
             torch.cuda.empty_cache()
 
 
+def _with_room(fn, like=None):
+    """Run fn (a small job that puts a window's result together). On a card that is full (ComfyUI's low-VRAM
+    loading can leave no free memory between model calls) it asks ComfyUI to give some model memory back and tries
+    once more, instead of stopping the run with an out-of-memory error."""
+    try:
+        return fn()
+    except Exception as exc:
+        import comfy.model_management as mm
+        if not mm.is_oom(exc):
+            raise
+    # outside the except block, so the failed attempt's tensors are already let go
+    try:
+        import comfy.model_management as mm
+        need = 512 * 1024 * 1024
+        if like is not None:
+            need += 4 * int(like.numel()) * int(like.element_size())
+        logging.info("[%s] the card was full while putting a window's result together; freeing %.0f MB and "
+                     "trying again", WHO, need / 2 ** 20)
+        mm.soft_empty_cache()
+        mm.free_memory(need, getattr(like, "device", None) if like is not None else mm.get_torch_device())
+        mm.soft_empty_cache()
+    except Exception as exc:
+        logging.warning("[%s] could not free memory: %s", WHO, exc)
+    return fn()
+
+
 def _progress_path():
     try:
         import folder_paths
@@ -214,22 +240,28 @@ class ClownContextHandler(cw.IndexListContextHandler):
         full_shapes, run_shapes, spans = crop["full_shapes"], crop["shapes"], crop["spans"]
         multi = len(full_shapes) > 1
         dims = model.context_window_modality_dims(full_shapes, self.dim) if multi else [self.dim]
-        parts = list(comfy.utils.unpack_latents(x_in, run_shapes)) if multi else [x_in]
-        full = []
-        for mi, (p, (a, b)) in enumerate(zip(parts, spans)):
-            f = torch.zeros(tuple(full_shapes[mi]), dtype=p.dtype, device=p.device)
-            f.narrow(dims[mi], a, b - a).copy_(p)
-            full.append(f)
-        x_full = comfy.utils.pack_latents(full)[0] if multi else full[0]
-        del full, parts
+        def widen():
+            parts = list(comfy.utils.unpack_latents(x_in, run_shapes)) if multi else [x_in]
+            full = []
+            for mi, (p, (a, b)) in enumerate(zip(parts, spans)):
+                f = torch.zeros(tuple(full_shapes[mi]), dtype=p.dtype, device=p.device)
+                f.narrow(dims[mi], a, b - a).copy_(p)
+                full.append(f)
+            return comfy.utils.pack_latents(full)[0] if multi else full[0]
+
+        x_full = _with_room(widen, x_in)
         outs = self._execute_one(calc_cond_batch, model, conds, x_full, timestep, model_options)
         del x_full
-        res = []
-        for o in outs:
-            op = list(comfy.utils.unpack_latents(o, full_shapes)) if multi else [o]
-            cut = [op[mi].narrow(dims[mi], a, b - a) for mi, (a, b) in enumerate(spans)]
-            res.append(comfy.utils.pack_latents(cut)[0] if multi else cut[0].contiguous())
-        return res
+
+        def cut_back():
+            res = []
+            for o in outs:
+                op = list(comfy.utils.unpack_latents(o, full_shapes)) if multi else [o]
+                cut = [op[mi].narrow(dims[mi], a, b - a) for mi, (a, b) in enumerate(spans)]
+                res.append(comfy.utils.pack_latents(cut)[0] if multi else cut[0].contiguous())
+            return res
+
+        return _with_room(cut_back, outs[0] if outs else None)
 
     def _execute_one(self, calc_cond_batch, model, conds, x_in, timestep, model_options):
         self._model = model
@@ -241,21 +273,24 @@ class ClownContextHandler(cw.IndexListContextHandler):
         wi = min(int(self.only_window), len(windows) - 1)
         res = self.evaluate_context_windows(calc_cond_batch, model, x_in, conds, timestep, [(wi, windows[wi])],
                                             model_options, window_state=ws, total_windows=len(windows))[0]
-        out = []
-        for ci in range(len(conds)):
-            finalized = []
-            for mi in range(len(ws.latents)):
-                full = ws.latents[mi].clone()            # outside the window: denoised = x (frozen, masked anyway)
-                mw = res.window.get_window_for_modality(mi)
-                full[_ix(mw.dim, mw.index_list)] = res.sub_conds_out[ci][mi].to(full.dtype)
-                if ws.guide_latents[mi] is not None:
-                    full = torch.cat([full, ws.guide_latents[mi]], dim=self.dim)
-                finalized.append(full)
-            if ws.is_multimodal and len(finalized) > 1:
-                out.append(comfy.utils.pack_latents(finalized)[0])
-            else:
-                out.append(finalized[0])
-        return out
+        def put_together():
+            out = []
+            for ci in range(len(conds)):
+                finalized = []
+                for mi in range(len(ws.latents)):
+                    full = ws.latents[mi].clone()        # outside the window: denoised = x (frozen, masked anyway)
+                    mw = res.window.get_window_for_modality(mi)
+                    full[_ix(mw.dim, mw.index_list)] = res.sub_conds_out[ci][mi].to(full.dtype)
+                    if ws.guide_latents[mi] is not None:
+                        full = torch.cat([full, ws.guide_latents[mi]], dim=self.dim)
+                    finalized.append(full)
+                if ws.is_multimodal and len(finalized) > 1:
+                    out.append(comfy.utils.pack_latents(finalized)[0])
+                else:
+                    out.append(finalized[0])
+            return out
+
+        return _with_room(put_together, x_in)
 
 
 FADES = ["linear", "ease", "ethanfel"]

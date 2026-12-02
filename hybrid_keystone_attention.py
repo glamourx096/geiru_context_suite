@@ -21,6 +21,7 @@ import comfy.quant_ops
 
 WHO = "Geiru Hybrid Windows: keystone attention"
 KEY = "geiru_hybrid_keystone_attention"
+BLEND_SLICE = 8192      # tokens per slice in the last step of the balance (keeps its temporaries small)
 
 
 # Which ways of doing the balanced attention work on this machine: None = not tried yet, True / False once known.
@@ -357,7 +358,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
         scale = d ** -0.5
         B, H, T, _ = qb.shape
         S_len = kb.shape[2]
-        if whole and own is not None and route in ("own", "flash"):
+        if whole and own is not None and route in ("own", "flash", "torch"):
             # whole pie on an attention that takes a bias: the keystone's scores get +log(balance), one pass
             def with_bias():
                 row = torch.zeros([1, S_len], dtype=kb.dtype, device=kb.device)
@@ -440,7 +441,13 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
         if whole:
             # the keystone's weights x balance, then everything renormalised: every other part gives up a little
             z = 1.0 + (b - 1.0) * pK
-            out = ((out.float() + (b - 1.0) * pK * oK.float()) / z).to(out.dtype)
+            # in slices of tokens (from claudia / TSC): the fp32 temporaries stay slice-sized on long shots
+            for t0 in range(0, T, BLEND_SLICE):
+                sl = slice(t0, t0 + BLEND_SLICE)
+                o = out[:, :, sl].float()
+                o.add_((b - 1.0) * pK[:, :, sl] * oK[:, :, sl].float()).div_(z[:, :, sl])
+                out[:, :, sl] = o.to(out.dtype)
+                del o
             if not stats["logged"]:
                 stats["logged"] = True
                 log_shares(blk, ki, pK, b * pK / z)
@@ -449,7 +456,13 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
         denom = b * pK + pC
         new_pK = torch.where(denom > 1e-12, sh * b * pK / denom.clamp_min(1e-12), pK)
         delta = new_pK - pK                                         # keystone gains delta, context loses delta
-        out = (out.float() + delta * (oK.float() - oC.float())).to(out.dtype)
+        # in slices of tokens (from claudia / TSC): the fp32 temporaries stay slice-sized on long shots
+        for t0 in range(0, T, BLEND_SLICE):
+            sl = slice(t0, t0 + BLEND_SLICE)
+            o = oK[:, :, sl].float()
+            o.sub_(oC[:, :, sl].float()).mul_(delta[:, :, sl]).add_(out[:, :, sl].float())
+            out[:, :, sl] = o.to(out.dtype)
+            del o
         if not stats["logged"]:
             stats["logged"] = True
             log_shares(blk, ki, pK, new_pK, pC, sh - new_pK)
