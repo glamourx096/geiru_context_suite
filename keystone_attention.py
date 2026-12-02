@@ -118,21 +118,43 @@ def _under_sparse(override):
     return True, under
 
 
+def _make_room():
+    """Give back the memory PyTorch is holding but not using. Models stay where they are: this runs in the middle of
+    a block, where moving the model that is running isn't safe."""
+    try:
+        import gc
+        logging.info("[%s] the card was full during the balanced attention; clearing unused memory and trying "
+                     "again", WHO)
+        gc.collect()
+        comfy.model_management.soft_empty_cache()
+    except Exception as exc:
+        logging.warning("[%s] could not clear memory: %s", WHO, exc)
+
+
 def _try(name, what, fn):
     """Run one way of doing the balanced attention. The first time it fails it's switched off (and the next way is
     used); once it has worked, a later error is a real one and is raised."""
     if _WORKS[name] is False:
         return None
+    full = False
     try:
         r = fn()
     except Exception as exc:
         oom = isinstance(exc, getattr(comfy.model_management, "OOM_EXCEPTION", ())) or "out of memory" in str(exc).lower()
-        if _WORKS[name] or oom:              # running out of memory says nothing about whether this way works
+        if oom:                              # running out of memory says nothing about whether this way works
+            full = True
+        elif _WORKS[name]:
             raise
-        _WORKS[name] = False
-        logging.warning("[%s] %s doesn't work here (%s), using the next way (slower) until ComfyUI restarts",
-                        WHO, what, exc)
-        return None
+        else:
+            _WORKS[name] = False
+            logging.warning("[%s] %s doesn't work here (%s), using the next way (slower) until ComfyUI restarts",
+                            WHO, what, exc)
+            return None
+    if full:
+        # outside the except block, so the failed attempt's tensors are already let go. The card was full:
+        # ask ComfyUI to give some memory back and try this once more; a second failure is raised as usual
+        _make_room()
+        r = fn()
     if _WORKS[name] is None:
         _WORKS[name] = True
         logging.info("[%s] balanced attention: %s", WHO, what)
