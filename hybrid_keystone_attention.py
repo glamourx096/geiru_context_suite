@@ -109,13 +109,56 @@ def _under_sparse(override):
     return True, under
 
 
-def _make_room():
+def _is_oom(exc):
+    return isinstance(exc, getattr(comfy.model_management, "OOM_EXCEPTION", ())) or "out of memory" in str(exc).lower()
+
+
+_GROUP_CAP = {}     # tokens in the call -> the most heads that fitted at once, learned when the card was full
+
+
+def _by_head_groups(run, put, sizes, tokens):
+    """Do the attention one head group at a time (heads are independent, so the result is the same). When a group
+    doesn't fit on the card it is split in two and tried again, down to one head; the size that fitted is kept for
+    later calls of the same length, so they start there."""
+    cap = _GROUP_CAP.get(tokens)
+    work, hs = [], 0
+    for size in sizes:
+        a, he = hs, hs + size
+        while cap and he - a > cap:
+            work.append((a, a + cap))
+            a += cap
+        work.append((a, he))
+        hs = he
+    while work:
+        a, b = work.pop(0)
+        full = False
+        try:
+            o = run(a, b)
+        except Exception as exc:
+            if not _is_oom(exc) or b - a <= 1:
+                raise
+            full = True
+        if full:
+            half = (b - a + 1) // 2
+            if _GROUP_CAP.get(tokens) != half:
+                logging.info("[%s] the card was full; doing this attention in smaller head groups (%d heads at a "
+                             "time instead of %d)", WHO, half, b - a)
+            _GROUP_CAP[tokens] = min(half, _GROUP_CAP.get(tokens) or half)
+            _make_room(quiet=True)
+            work[:0] = [(a, a + half), (a + half, b)]
+            continue
+        put(a, b, o)
+        del o
+
+
+def _make_room(quiet=False):
     """Give back the memory PyTorch is holding but not using. Models stay where they are: this runs in the middle of
     a block, where moving the model that is running isn't safe."""
     try:
         import gc
-        logging.info("[%s] the card was full during the balanced attention; clearing unused memory and trying "
-                     "again", WHO)
+        if not quiet:
+            logging.info("[%s] the card was full during the balanced attention; clearing unused memory and "
+                         "trying again", WHO)
         gc.collect()
         comfy.model_management.soft_empty_cache()
     except Exception as exc:
@@ -131,8 +174,7 @@ def _try(name, what, fn):
     try:
         r = fn()
     except Exception as exc:
-        oom = isinstance(exc, getattr(comfy.model_management, "OOM_EXCEPTION", ())) or "out of memory" in str(exc).lower()
-        if oom:                              # running out of memory says nothing about whether this way works
+        if _is_oom(exc):                              # running out of memory says nothing about whether this way works
             full = True
         elif _WORKS[name]:
             raise
@@ -576,12 +618,15 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             if route == "flash" and not _has_flash(q):
                 route = "own"
             out = torch.empty((s_len, self.heads * self.head_dim), dtype=dtype, device=device)
-            hs = 0
-            for size in [self.heads // n + (1 if i < self.heads % n else 0) for i in range(n)]:
-                he = hs + size
-                o = balanced(q[:, hs:he], k[:, hs:he], v[:, hs:he], ki, ci, blk, route, own)
-                out[:, hs * self.head_dim:he * self.head_dim] = o.squeeze(0)
-                hs = he
+            hd = self.head_dim
+
+            def run(a, b):
+                return balanced(q[:, a:b], k[:, a:b], v[:, a:b], ki, ci, blk, route, own)
+
+            def put(a, b, o):
+                out[:, a * hd:b * hd] = o.squeeze(0)
+
+            _by_head_groups(run, put, [self.heads // n + (1 if i < self.heads % n else 0) for i in range(n)], s_len)
             del q, k, v
             return self.out_proj(out)
         return forward
