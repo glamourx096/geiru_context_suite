@@ -3,6 +3,7 @@
 import { app } from "../../scripts/app.js";
 
 const LIGHTING = "31-33, 36-44, 47";
+const BEFORE_HC = ["balance", "block_mode", "blocks", "enabled", "take_from"];
 
 app.registerExtension({
     name: "clown.context.suite.keystone_attention",
@@ -45,8 +46,17 @@ app.registerExtension({
         };
 
         const onConfigure = nodeType.prototype.onConfigure;
-        nodeType.prototype.onConfigure = function () {
+        nodeType.prototype.onConfigure = function (info) {
             const r = onConfigure?.apply(this, arguments);
+            // a workflow saved before head_chunks (it sits right after blocks): enabled is in slot 3 there, so the
+            // values are put back on the right settings by name, and head_chunks starts at 0 (auto)
+            const v = info?.widgets_values;
+            if (Array.isArray(v) && typeof v[3] === "boolean") {
+                const saved = { head_chunks: 0, take_from: "context slice" };
+                BEFORE_HC.forEach((name, i) => { if (i < v.length) saved[name] = v[i]; });
+                for (const w of this.widgets || []) if (w.name in saved) w.value = saved[w.name];
+                this.__geiruCustomBlocks = null;
+            }
             hook(this);
             sync(this);
             return r;

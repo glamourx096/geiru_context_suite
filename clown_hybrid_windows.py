@@ -1022,6 +1022,14 @@ class H3ClownHybridWindows:
                                                  "numbers, commas between: 31-33, 36-44, 47  or  31,32,33. Spaces don't "
                                                  "matter.",
                     "advanced": True}),
+                "head_chunks": ("INT", {"default": 0, "min": 0, "max": 64,
+                                        "tooltip": "How many pieces the keystone attention is done in. More pieces = less memory, a little "
+                                           "slower. Same result either way.\n"
+                                           "Only applies to the blocks chosen above (the keystone attention blocks). Every other block "
+                                           "keeps its normal settings.\n"
+                                           "0 = auto: follows Kijai's Low VRAM head_chunks if it's set, otherwise 4.\n"
+                                           "Out of memory in the keystone attention? Raise it (try 8, then 14).",
+                    "advanced": True}),
                 "back_capstone": ("BOOLEAN", {"default": False,
                                               "tooltip": "Window 1's finished last single-frame latent is tacked onto the "
                                                          "back of every later window (locked) from capstone_step, and cut "
@@ -1070,7 +1078,7 @@ class H3ClownHybridWindows:
               split_conds_to_windows=False, detail_latent=None, finished_handoff=False, sound_first=False,
               context_noise=False, keystone_step=0, context_noise_strength=1.0, context_noise_fade="linear",
               crash_protection=True, keystone_attention=False, balance=20.0, block_mode="lighting blocks",
-              blocks=LIGHTING_BLOCKS, take_from="context slice", **_old):
+              blocks=LIGHTING_BLOCKS, take_from="context slice", head_chunks=0, **_old):
         if not _supported(model.model):
             raise RuntimeError(f"{WHO} needs a newer ComfyUI with MiniMax H3 context windows (PR #17425). Update ComfyUI.")
         length = _video_latent_t(context_length)
@@ -1118,7 +1126,8 @@ class H3ClownHybridWindows:
                 if _h.capstone is not None and lt == _h.ka_len + 1:
                     out.append(lt - 1)               # window 1's capstone, tacked on the back (locked)
                 return out
-            m = add_keystone_attention(m, float(balance), ka_blocks, anchors, whole=ka_whole)
+            m = add_keystone_attention(m, float(balance), ka_blocks, anchors, whole=ka_whole,
+                                       head_chunks=int(head_chunks or 0))
         if handler.back_capstone:
             m.set_model_unet_function_wrapper(_make_capstone_wrapper(handler, m.model_options.get("model_function_wrapper")))
         cw.create_prepare_sampling_wrapper(m)

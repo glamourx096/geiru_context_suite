@@ -29,7 +29,6 @@ _WORKS = {"sage": None, "own": None, "torch": None, "mask": None, "flash": None}
 _HAS_FLASH = {}
 
 
-
 def _skips_attention(fn):
     """True for a whole-block replacement that does its own attention and never calls the block's attention forward
     (MAINodes' H3 Streamed Blocks), so an attention patch on that block would be skipped."""
@@ -109,68 +108,46 @@ def _under_sparse(override):
     return True, under
 
 
+def _flat(out, into=None):
+    """[B, H, T, d] -> [B, T, H*d]. With `into` (the block's output for these heads, [T, H*d]) it is written there
+    in slices of tokens instead, so no second full-size copy is made (from TSC)."""
+    B, H, T, d = out.shape
+    if into is None:
+        return out.transpose(1, 2).reshape(B, T, H * d)
+    for t0 in range(0, T, BLEND_SLICE):
+        into[t0:t0 + BLEND_SLICE] = out[0, :, t0:t0 + BLEND_SLICE].transpose(0, 1).reshape(-1, H * d)
+    return None
+
+
 def _is_oom(exc):
     return isinstance(exc, getattr(comfy.model_management, "OOM_EXCEPTION", ())) or "out of memory" in str(exc).lower()
 
 
-_GROUP_CAP = {}     # tokens in the call -> the most heads that fitted at once, learned when the card was full
-
-
-def _by_head_groups(run, put, sizes, tokens):
-    """Do the attention one head group at a time (heads are independent, so the result is the same). When a group
-    doesn't fit on the card it is split in two and tried again, down to one head; the size that fitted is kept for
-    later calls of the same length, so they start there."""
-    cap = _GROUP_CAP.get(tokens)
-    work, hs = [], 0
+def _by_head_groups(run, put, sizes, heads=None, where="head_chunks"):
+    """Do the attention one head group at a time (heads are independent, so the result is the same), in the groups
+    the user's head_chunks gives. If a group doesn't fit on the card, the out-of-memory error is passed on as it is
+    (nothing is caught and carried on with: that aborted ComfyUI on PyTorch's cudaMallocAsync allocator, seen by TSC),
+    with one line in the console saying which setting to raise."""
+    heads = heads or sum(sizes)
+    chunks = len(sizes)
+    hs = 0
     for size in sizes:
-        a, he = hs, hs + size
-        while cap and he - a > cap:
-            work.append((a, a + cap))
-            a += cap
-        work.append((a, he))
-        hs = he
-    while work:
-        a, b = work.pop(0)
-        full = False
+        a, b = hs, hs + size
         try:
             o = run(a, b)
         except Exception as exc:
-            if not _is_oom(exc) or b - a <= 1:
-                raise
-            full = True
-        if full:
-            half = (b - a + 1) // 2
-            if _GROUP_CAP.get(tokens) != half:
-                logging.info("[%s] the card was full; doing this attention in smaller head groups (%d heads at a "
-                             "time instead of %d)", WHO, half, b - a)
-            _GROUP_CAP[tokens] = min(half, _GROUP_CAP.get(tokens) or half)
-            _make_room(quiet=True)
-            # everything still to do in this call is cut to the new size too, so the groups after this one don't
-            # each have to fail before they are split
-            cap = _GROUP_CAP[tokens]
-            todo, work = [(a, b)] + work, []
-            for x, y in todo:
-                while y - x > cap:
-                    work.append((x, x + cap))
-                    x += cap
-                work.append((x, y))
-            continue
+            if _is_oom(exc):
+                if size <= 1:
+                    logging.warning("[%s] out of memory in this node's attention, already at one head at a time: "
+                                    "this clip doesn't fit on the card with these settings", WHO)
+                else:
+                    logging.warning("[%s] out of memory in this node's attention with %s at %d (%d heads at a "
+                                    "time). Raise %s (try %d) so it's done in smaller pieces and needs less "
+                                    "memory", WHO, where, chunks, size, where, min(heads, chunks * 2))
+            raise
         put(a, b, o)
         del o
-
-
-def _make_room(quiet=False):
-    """Give back the memory PyTorch is holding but not using. Models stay where they are: this runs in the middle of
-    a block, where moving the model that is running isn't safe."""
-    try:
-        import gc
-        if not quiet:
-            logging.info("[%s] the card was full during the balanced attention; clearing unused memory and "
-                         "trying again", WHO)
-        gc.collect()
-        comfy.model_management.soft_empty_cache()
-    except Exception as exc:
-        logging.warning("[%s] could not clear memory: %s", WHO, exc)
+        hs = b
 
 
 def _try(name, what, fn):
@@ -178,24 +155,15 @@ def _try(name, what, fn):
     used); once it has worked, a later error is a real one and is raised."""
     if _WORKS[name] is False:
         return None
-    full = False
     try:
         r = fn()
     except Exception as exc:
-        if _is_oom(exc):                              # running out of memory says nothing about whether this way works
-            full = True
-        elif _WORKS[name]:
+        if _WORKS[name] or _is_oom(exc):    # running out of memory says nothing about whether this way works
             raise
-        else:
-            _WORKS[name] = False
-            logging.warning("[%s] %s doesn't work here (%s), using the next way (slower) until ComfyUI restarts",
-                            WHO, what, exc)
-            return None
-    if full:
-        # outside the except block, so the failed attempt's tensors are already let go. The card was full:
-        # ask ComfyUI to give some memory back and try this once more; a second failure is raised as usual
-        _make_room()
-        r = fn()
+        _WORKS[name] = False
+        logging.warning("[%s] %s doesn't work here (%s), using the next way (slower) until ComfyUI restarts",
+                        WHO, what, exc)
+        return None
     if _WORKS[name] is None:
         _WORKS[name] = True
         logging.info("[%s] balanced attention: %s", WHO, what)
@@ -253,9 +221,7 @@ def _held_video_latents(denoise_mask, latent_t):
     return m < 0.5
 
 
-
-
-def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
+def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False, head_chunks=0):
     """Put keystone attention on model patcher m (already a clone), on blocks `chosen`.
     anchors_fn(lt): the window-local latents that are keystones on this model call (or None = off for this call);
     anchors_fn(None) is asked first, as a quick on/off check.
@@ -425,7 +391,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
     #      twice: the normal pass, and once more over two marker channels, which reads the shares straight out.
     #    - "torch": PyTorch's memory-efficient kernel for everything (it returns the log-sum-exp too).
     #    - the old way: PyTorch attention with two extra value channels. Works everywhere, slowest.
-    def balanced(qb, kb, vb, ki, ci, blk, route="torch", own=None):
+    def balanced(qb, kb, vb, ki, ci, blk, route="torch", own=None, into=None):
         d = qb.shape[-1]
         scale = d ** -0.5
         B, H, T, _ = qb.shape
@@ -447,7 +413,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
                         log_shares(blk, ki, pK, b * pK / (1.0 + (b - 1.0) * pK))
                     except Exception:
                         logging.info("[%s] balance x%.2f from the whole pie on block %s", WHO, b, blk)
-                return out.transpose(1, 2).reshape(B, T, H * d)
+                return _flat(out, into)
         kK, vK = kb.index_select(2, ki), vb.index_select(2, ki)
         kC, vC = (None, None) if whole else (kb.index_select(2, ci), vb.index_select(2, ci))
 
@@ -485,7 +451,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             r = _try("torch", "PyTorch's memory-efficient kernel", lambda: with_lse(lambda: _torch_lse(qb, kb, vb, scale)))
         if r is not None:
             out, oK, oC, pK, pC = r
-            return finish(out, oK, oC, pK, pC, ki, ci, blk, B, T, H, d)
+            return finish(out, oK, oC, pK, pC, ki, ci, blk, B, T, H, d, into)
         # the old way: full pass, two extra value channels = keystone share and context share
         ind = vb.new_zeros(S_len, 2)
         ind[ki, 0] = 1.0
@@ -499,7 +465,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
         del full, v2
         oK = F.scaled_dot_product_attention(qb, kK, vK, scale=scale)
         oC = None if whole else F.scaled_dot_product_attention(qb, kC, vC, scale=scale)
-        return finish(out, oK, oC, pK, pC, ki, ci, blk, B, T, H, d)
+        return finish(out, oK, oC, pK, pC, ki, ci, blk, B, T, H, d, into)
 
     def log_shares(blk, ki, pK, new_pK, pC=None, new_pC=None):
         a, n = float(pK.float().mean()), float(new_pK.float().mean())
@@ -509,7 +475,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             msg += f", carried frames {float(pC.mean()) * 100:.1f}% -> {float(new_pC.mean()) * 100:.1f}%"
         logging.info(msg)
 
-    def finish(out, oK, oC, pK, pC, ki, ci, blk, B, T, H, d):
+    def finish(out, oK, oC, pK, pC, ki, ci, blk, B, T, H, d, into=None):
         if whole:
             # the keystone's weights x balance, then everything renormalised: every other part gives up a little
             z = 1.0 + (b - 1.0) * pK
@@ -523,7 +489,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             if not stats["logged"]:
                 stats["logged"] = True
                 log_shares(blk, ki, pK, b * pK / z)
-            return out.transpose(1, 2).reshape(B, T, H * d)
+            return _flat(out, into)
         sh = pK + pC
         denom = b * pK + pC
         new_pK = torch.where(denom > 1e-12, sh * b * pK / denom.clamp_min(1e-12), pK)
@@ -538,7 +504,7 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
         if not stats["logged"]:
             stats["logged"] = True
             log_shares(blk, ki, pK, new_pK, pC, sh - new_pK)
-        return out.transpose(1, 2).reshape(B, T, H * d)
+        return _flat(out, into)
 
     # 3) this node's own attention forward on its blocks. It replaces whatever attention forward is there (H3's,
     #    Kijai's low VRAM or Sage patches, ...), but only acts on calls where the balance applies; every other call
@@ -620,8 +586,8 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             k = k.transpose(0, 1).unsqueeze(0)
             v = v.transpose(0, 1).unsqueeze(0)
             # head groups keep the memory down (heads are independent, so the result is the same);
-            # follows Kijai's low VRAM head_chunks when it's set
-            n = max(1, min(int(topts.get("minimax_head_chunks", 4) or 4), self.heads))
+            # this node's head_chunks, or on auto (0) Kijai's low VRAM head_chunks when it's set
+            n = max(1, min(int(head_chunks) or int(topts.get("minimax_head_chunks", 4) or 4), self.heads))
             route, own = how(self, topts)
             if route == "flash" and not _has_flash(q):
                 route = "own"
@@ -629,12 +595,15 @@ def add_keystone_attention(m, balance, chosen, anchors_fn, whole=False):
             hd = self.head_dim
 
             def run(a, b):
-                return balanced(q[:, a:b], k[:, a:b], v[:, a:b], ki, ci, blk, route, own)
+                return balanced(q[:, a:b], k[:, a:b], v[:, a:b], ki, ci, blk, route, own,
+                                into=out[:, a * hd:b * hd])
 
             def put(a, b, o):
-                out[:, a * hd:b * hd] = o.squeeze(0)
+                if o is not None:           # None: balanced() wrote it straight into out
+                    out[:, a * hd:b * hd] = o.squeeze(0)
 
-            _by_head_groups(run, put, [self.heads // n + (1 if i < self.heads % n else 0) for i in range(n)], s_len)
+            _by_head_groups(run, put, [self.heads // n + (1 if i < self.heads % n else 0) for i in range(n)],
+                                heads=self.heads)
             del q, k, v
             return self.out_proj(out)
         return forward
